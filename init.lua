@@ -84,7 +84,6 @@ I hope you enjoy your Neovim journey,
 P.S. You can delete this when you're done too. It's your config now! :)
 --]]
 
--- vim.env.CC = "clang"
 -- Set <space> as the leader key
 -- See `:help mapleader`
 --  NOTE: Must happen before plugins are loaded (otherwise wrong leader will be used)
@@ -207,6 +206,54 @@ vim.keymap.set('t', '<Esc><Esc>', '<C-\\><C-n>', { desc = 'Exit terminal mode' }
 -- Keybinds to make split navigation easier.
 --  Use CTRL+<hjkl> to switch between windows
 --
+-- my custom ctrl+arrow movements
+-- Ctrl+Right: move to end of line OR next word
+-- NORMAL MODE
+-- Ctrl+Right: move to end of line OR next word
+-- ua 83: ~\AppData\Local\nvim\init.lua:213>
+local function ctrl_right(insert_mode)
+  local col = vim.fn.col('.')
+  local line_len = vim.fn.col('$')
+
+  if col >= line_len - 1 then
+    return        insert_mode and 'j0' or 'j0'
+  else
+    return insert_mode and 'ea' or 'e'
+  end
+end
+
+local function ctrl_left(insert_mode)
+  local col = vim.fn.col('.')
+  local line = vim.fn.getline('.')
+
+  if col <= 1 then
+    return insert_mode and 'kA' or 'k$'
+  end
+  local before = line:sub(1, col - 1)
+  if before:match('%w') then
+    return 'b'
+  else
+    return '0'
+  end
+
+end
+-- NORMAL
+vim.keymap.set('n', '<C-Right>', function() return ctrl_right(false) end, { expr = true })
+vim.keymap.set('n', '<C-Left>', function() return ctrl_left(false) end, { expr = true })
+
+-- INSERT
+vim.keymap.set('i', '<C-Right>', function()
+  return '<C-o>:normal! ' .. ctrl_right(true) .. '<CR>'
+end, { expr = true })
+
+vim.keymap.set('i', '<C-Left>', function()
+  return '<C-o>:normal! ' .. ctrl_left(true) .. '<CR>'
+end, { expr = true })
+
+-- SELECT
+vim.keymap.set('s', '<C-Right>', function() return ctrl_right(false) end, { expr = true })
+vim.keymap.set('s', '<C-Left>', function() return ctrl_left(false) end, { expr = true })
+
 --  See `:help wincmd` for a list of all window commands
 vim.keymap.set('n', '<C-h>', '<C-w><C-h>', { desc = 'Move focus to the left window' })
 vim.keymap.set('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right window' })
@@ -218,6 +265,17 @@ vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper win
 -- vim.keymap.set("n", "<C-S-l>", "<C-w>L", { desc = "Move window to the right" })
 -- vim.keymap.set("n", "<C-S-j>", "<C-w>J", { desc = "Move window to the lower" })
 -- vim.keymap.set("n", "<C-S-k>", "<C-w>K", { desc = "Move window to the upper" })
+
+-- nvim.spider motion (camelCase)
+vim.keymap.set({ "n", "o", "x" }, "w", "<cmd>lua require('spider').motion('w')<CR>")
+vim.keymap.set({ "n", "o", "x" }, "e", "<cmd>lua require('spider').motion('e')<CR>")
+vim.keymap.set({ "n", "o", "x" }, "b", "<cmd>lua require('spider').motion('b')<CR>")
+vim.keymap.set({ "n", "o", "x" }, "ge", "<cmd>lua require('spider').motion('ge')<CR>")
+
+-- fix roslyn peekReferences
+vim.lsp.commands["roslyn.client.peekReferences"] = function()
+  require("telescope.builtin").lsp_references()
+end
 
 -- [[ Basic Autocommands ]]
 --  See `:help lua-guide-autocommands`
@@ -258,7 +316,7 @@ rtp:prepend(lazypath)
 require('lazy').setup({
   -- NOTE: Plugins can be added via a link or github org/name. To run setup automatically, use `opts = {}`
   { 'NMAC427/guess-indent.nvim', opts = {} },
-
+  { 'chrisgrieser/nvim-spider', opts = {} },
   -- Alternatively, use `config = function() ... end` for full control over the configuration.
   -- If you prefer to call `setup` explicitly, use:
   --    {
@@ -484,7 +542,8 @@ require('lazy').setup({
     ---@module 'roslyn.config'
     ---@type RoslynNvimConfig
     opts = {
-        -- your configuration comes here; leave empty for default settings
+      filewatching = "roslyn",
+      -- your configuration comes here; leave empty for default settings
     },
   },
 
@@ -636,6 +695,17 @@ require('lazy').setup({
             ['csharp|background_analysis'] = {
               dotnet_analyzer_diagnostics_scope = 'fullSolution',
               dotnet_compiler_diagnostics_scope = 'fullSolution',
+            },
+            ["csharp|inlay_hints"] = {
+                csharp_enable_inlay_hints_for_implicit_object_creation = true,
+                csharp_enable_inlay_hints_for_implicit_variable_types = true,
+            },
+            ["csharp|completion"] = {
+                dotnet_show_completion_items_from_unimported_namespaces = true,
+                dotnet_show_name_completion_suggestions = true,
+            },
+            ["csharp|code_lens"] = {
+                dotnet_enable_references_code_lens = true,
             },
           },
         },
@@ -984,7 +1054,7 @@ require('lazy').setup({
   --    This is the easiest way to modularize your config.
   --
   --  Uncomment the following line and add your plugins to `lua/custom/plugins/*.lua` to get going.
-  -- { import = 'custom.plugins' },
+   { import = 'custom.plugins' },
   --
   -- For additional information with loading, sourcing and examples see `:help lazy.nvim-🔌-plugin-spec`
   -- Or use telescope!
@@ -1010,6 +1080,12 @@ require('lazy').setup({
       lazy = '💤 ',
     },
   },
+})
+
+require("neotest").setup({
+  adapters = {
+    require("neotest-dotnet")
+  }
 })
 
 -- The line beneath this is called `modeline`. See `:help modeline`
